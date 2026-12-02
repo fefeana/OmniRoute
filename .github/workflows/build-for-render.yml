@@ -1,0 +1,48 @@
+name: Build OmniRoute for Render
+
+on:
+  push:
+    branches:
+      - release/v3.8.55
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build OmniRoute
+        env:
+          NODE_OPTIONS: "--max-old-space-size=6144"
+        run: npm run build
+
+      - name: Prepare standalone package
+        run: |
+          mkdir -p deploy-dist
+          cp -r .next/standalone/* deploy-dist/ 2>/dev/null || true
+          cp -r .next/standalone/.* deploy-dist/ 2>/dev/null || true
+          mkdir -p deploy-dist/.next
+          cp -r .next/static deploy-dist/.next/static 2>/dev/null || true
+          cp -r public deploy-dist/public 2>/dev/null || true
+
+      - name: Push built files to render-deploy branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: render-deploy
+          publish_dir: ./deploy-dist
+          force_orphan: true
